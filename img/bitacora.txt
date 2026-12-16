@@ -166,3 +166,22 @@ QUÉ MEJORARÍA
 - Optimizar las imágenes (formato y tamaño) para que cargue más rápido.
 - Probar el sitio con un lector de pantalla y validarlo con W3C.
 - Poner el número real de WhatsApp y la dirección y horarios reales.
+
+
+BITÁCORA · Cotizador con condicionales (16/12/2026)
+
+QUÉ SE AGREGÓ
+- js/main.js: cotizador interactivo en Tarifas y rutas. Pide tipo, plan,
+  cantidad y día con prompt, elige la tarifa con switch, aplica 2x1 en
+  urbanas los martes y 20 % en eléctricas de lunes a jueves, y se repite
+  con do...while hasta escribir "salir" (o pulsar Cancelar).
+
+CÓMO SE PROBÓ
+- Script de Node con prompt y alert simulados: las 9 tarifas, los dos
+  casos de promoción y entradas inválidas. 21 de 21 correctas.
+- Navegador (Chromium) sobre un servidor local, con respuestas simuladas:
+  martes + 3 urbanas por 1 hora = $20.000; miércoles + 1 eléctrica día
+  completo = $88.000; cantidad "abc" muestra aviso y el menú sigue.
+
+CAPTURA
+- Pendiente: pegar aquí la captura del alert con una cotización.
