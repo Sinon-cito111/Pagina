@@ -11,62 +11,40 @@ const ELECTRICA_HORA = 25_000;
 const ELECTRICA_MEDIO_DIA = 70_000;
 const ELECTRICA_DIA_COMPLETO = 110_000;
 
-const tipo = "montaña";
-const plan = "medio dia";
-const cantidad = 3;
-const precioUnitario = MONTANIA_MEDIO_DIA;
-const total = precioUnitario * cantidad; 
-
-console.log(`cotizacion: ${cantidad} bicicletas de ${tipo} por ${plan} = total $${total}`);
-
 console.table({
     Urbana: {"1 hora": URBANA_HORA, "medio dia": URBANA_MEDIO_DIA, "dia completo": URBANA_DIA_COMPLETO},
     Montaña: {"1 hora": MONTANIA_HORA, "medio dia": MONTANIA_MEDIO_DIA, "dia completo": MONTANIA_DIA_COMPLETO},
     Electrica: {"1 hora": ELECTRICA_HORA, "medio dia": ELECTRICA_MEDIO_DIA, "dia completo": ELECTRICA_DIA_COMPLETO},
 })
 
-// ===== Cotizador interactivo (solo en Tarifas y rutas) =====
+// ===== Reglas del cotizador (funciones puras: no imprimen ni usan variables externas) =====
 
-// Devuelve el texto en minúsculas y sin tildes. Cancelar equivale a "salir".
-function pedirDato(pregunta) {
-    const respuesta = prompt(`${pregunta}\n(escribe "salir" para terminar)`);
-    if (respuesta === null) {
-        return "salir";
-    }
-    return respuesta.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+// Minúsculas, sin tildes y sin espacios sobrantes: "Eléctrica " -> "electrica".
+function normalizarTexto(texto) {
+    return String(texto).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-function mostrarError(mensaje) {
-    console.warn(mensaje);
-    alert(mensaje);
-}
-
-// Devuelve null si el tipo o el plan no existen.
-function obtenerTarifa(tipoBici, planElegido) {
-    switch (tipoBici) {
+// Devuelve la tarifa por bicicleta, o null si el tipo o el plan no existen.
+function obtenerTarifa(tipo, plan) {
+    let tarifas; // [1 hora, medio dia, dia completo]
+    switch (tipo) {
         case "urbana":
-            switch (planElegido) {
-                case "1 hora": return URBANA_HORA;
-                case "medio dia": return URBANA_MEDIO_DIA;
-                case "dia completo": return URBANA_DIA_COMPLETO;
-                default: return null;
-            }
+            tarifas = [URBANA_HORA, URBANA_MEDIO_DIA, URBANA_DIA_COMPLETO];
+            break;
         case "montana":
-            switch (planElegido) {
-                case "1 hora": return MONTANIA_HORA;
-                case "medio dia": return MONTANIA_MEDIO_DIA;
-                case "dia completo": return MONTANIA_DIA_COMPLETO;
-                default: return null;
-            }
+            tarifas = [MONTANIA_HORA, MONTANIA_MEDIO_DIA, MONTANIA_DIA_COMPLETO];
+            break;
         case "electrica":
-            switch (planElegido) {
-                case "1 hora": return ELECTRICA_HORA;
-                case "medio dia": return ELECTRICA_MEDIO_DIA;
-                case "dia completo": return ELECTRICA_DIA_COMPLETO;
-                default: return null;
-            }
+            tarifas = [ELECTRICA_HORA, ELECTRICA_MEDIO_DIA, ELECTRICA_DIA_COMPLETO];
+            break;
         default:
             return null;
+    }
+    switch (plan) {
+        case "1 hora": return tarifas[0];
+        case "medio dia": return tarifas[1];
+        case "dia completo": return tarifas[2];
+        default: return null;
     }
 }
 
@@ -85,50 +63,125 @@ function esDiaValido(dia) {
     }
 }
 
-function calcularTotal(tipoBici, tarifa, unidades, dia) {
-    if (tipoBici === "urbana" && dia === "martes") {
-        return tarifa * Math.ceil(unidades / 2); // 2x1
+// Devuelve el mensaje del primer problema encontrado, o null si todo está bien.
+function validarEntradas(tipo, plan, cantidad, dia) {
+    if (Number.isNaN(cantidad) || cantidad < 1 || !Number.isInteger(cantidad)) {
+        return "Cantidad inválida: escribe un número entero de 1 o más.";
     }
-    if (tipoBici === "electrica" && ["lunes", "martes", "miercoles", "jueves"].includes(dia)) {
-        return tarifa * unidades * 0.8; // 20 % de descuento
+    if (obtenerTarifa(tipo, plan) === null) {
+        return "Tipo de bicicleta o plan inválido.";
     }
-    return tarifa * unidades;
+    if (!esDiaValido(dia)) {
+        return "Día inválido: escribe un día de lunes a domingo.";
+    }
+    return null;
 }
 
-const enPesos = (valor) => `$${valor.toLocaleString("es-CO")}`;
+function calcularSubtotal(tipo, plan, cantidad) {
+    return obtenerTarifa(tipo, plan) * cantidad;
+}
+
+// Urbanas: 2x1 los martes. Eléctricas: 20 % de lunes a jueves.
+function aplicarPromocion(subtotal, tipo, dia, cantidad) {
+    if (tipo === "urbana" && dia === "martes") {
+        return (subtotal / cantidad) * Math.ceil(cantidad / 2);
+    }
+    if (tipo === "electrica" && ["lunes", "martes", "miercoles", "jueves"].includes(dia)) {
+        return (subtotal * 80) / 100;
+    }
+    return subtotal;
+}
+
+// Total a pagar, o null si las entradas no son válidas.
+function cotizar(tipo, plan, cantidad = 1, dia = "lunes") {
+    const tipoLimpio = normalizarTexto(tipo);
+    const planLimpio = normalizarTexto(plan);
+    const diaLimpio = normalizarTexto(dia);
+    if (validarEntradas(tipoLimpio, planLimpio, cantidad, diaLimpio) !== null) {
+        return null;
+    }
+    const subtotal = calcularSubtotal(tipoLimpio, planLimpio, cantidad);
+    return aplicarPromocion(subtotal, tipoLimpio, diaLimpio, cantidad);
+}
+
+// 12500 -> "$12.500" (en la semana 3 se cambiará por Intl).
+function formatearPesos(valor) {
+    const digitos = String(Math.abs(Math.round(valor)));
+    let resultado = "";
+    for (let i = 0; i < digitos.length; i++) {
+        if (i > 0 && (digitos.length - i) % 3 === 0) {
+            resultado += ".";
+        }
+        resultado += digitos[i];
+    }
+    return `${valor < 0 ? "-" : ""}$${resultado}`;
+}
+
+// ===== Pruebas (console.assert solo escribe en consola si algo falla) =====
+
+function ejecutarPruebas() {
+    console.assert(cotizar("urbana", "1 hora", 3, "martes") === 20_000, "martes + 3 urbanas x 1 hora");
+    console.assert(cotizar("electrica", "dia completo", 1, "miercoles") === 88_000, "miércoles + 1 eléctrica día completo");
+    console.assert(cotizar("montaña", "medio día", 3, "viernes") === 135_000, "3 de montaña medio día sin promoción");
+    console.assert(cotizar("Eléctrica", "1 hora", 2, "viernes") === 50_000, "eléctrica fuera de promoción");
+    console.assert(cotizar("urbana", "dia completo") === 50_000, "valores por defecto: 1 bicicleta, lunes");
+    console.assert(cotizar("urbana", "1 hora", 2, "martes") === 10_000, "2x1 con cantidad par");
+    console.assert(cotizar("moto", "1 hora") === null, "tipo inválido devuelve null");
+    console.assert(cotizar("urbana", "1 hora", 0) === null, "cantidad inválida devuelve null");
+    console.assert(formatearPesos(1_250_000) === "$1.250.000" && formatearPesos(900) === "$900", "formato de pesos");
+}
+
+ejecutarPruebas();
+
+// ===== Menú interactivo (solo en Tarifas y rutas) =====
+
+// Cancelar equivale a escribir "salir".
+function pedirDato(pregunta) {
+    const respuesta = prompt(`${pregunta}\n(escribe "salir" para terminar)`);
+    return respuesta === null ? "salir" : normalizarTexto(respuesta);
+}
+
+function mostrarError(mensaje) {
+    console.warn(mensaje);
+    alert(mensaje);
+}
+
+function mostrarResumen(tipo, plan, cantidad, dia) {
+    const subtotal = calcularSubtotal(tipo, plan, cantidad);
+    const total = cotizar(tipo, plan, cantidad, dia);
+    const descuento = subtotal - total;
+    const textoDescuento = descuento > 0 ? `-${formatearPesos(descuento)}` : "sin promoción";
+    const resumen = `Subtotal: ${formatearPesos(subtotal)}\nDescuento: ${textoDescuento}\nTotal: ${formatearPesos(total)}`;
+
+    console.log(resumen);
+    alert(resumen);
+}
 
 // Hace una cotización. Devuelve false cuando el usuario quiere salir.
-function cotizar() {
-    const tipoBici = pedirDato("Tipo de bicicleta: urbana, montaña o eléctrica");
-    if (tipoBici === "salir") return false;
+function atenderCotizacion() {
+    const preguntas = [
+        "Tipo de bicicleta: urbana, montaña o eléctrica",
+        "Plan: 1 hora, medio día o día completo",
+        "Cantidad de bicicletas",
+        "Día de la semana: lunes a domingo",
+    ];
+    const respuestas = [];
+    for (const pregunta of preguntas) {
+        const respuesta = pedirDato(pregunta);
+        if (respuesta === "salir") {
+            return false;
+        }
+        respuestas.push(respuesta);
+    }
 
-    const planElegido = pedirDato("Plan: 1 hora, medio día o día completo");
-    if (planElegido === "salir") return false;
+    const [tipo, plan, textoCantidad, dia] = respuestas;
+    const cantidad = Number(textoCantidad);
+    const error = validarEntradas(tipo, plan, cantidad, dia);
 
-    const textoCantidad = pedirDato("Cantidad de bicicletas");
-    if (textoCantidad === "salir") return false;
-
-    const dia = pedirDato("Día de la semana: lunes a domingo");
-    if (dia === "salir") return false;
-
-    const unidades = Number(textoCantidad);
-    const tarifa = obtenerTarifa(tipoBici, planElegido);
-
-    if (Number.isNaN(unidades) || unidades < 1 || !Number.isInteger(unidades)) {
-        mostrarError("Cantidad inválida: escribe un número entero de 1 o más.");
-    } else if (tarifa === null) {
-        mostrarError("Tipo de bicicleta o plan inválido.");
-    } else if (!esDiaValido(dia)) {
-        mostrarError("Día inválido: escribe un día de lunes a domingo.");
+    if (error === null) {
+        mostrarResumen(tipo, plan, cantidad, dia);
     } else {
-        const subtotal = tarifa * unidades;
-        const totalConPromo = calcularTotal(tipoBici, tarifa, unidades, dia);
-        const descuento = subtotal - totalConPromo;
-        const textoDescuento = descuento > 0 ? `-${enPesos(descuento)}` : "sin promoción";
-        const resumen = `Subtotal: ${enPesos(subtotal)}\nDescuento: ${textoDescuento}\nTotal: ${enPesos(totalConPromo)}`;
-
-        console.log(resumen);
-        alert(resumen);
+        mostrarError(error);
     }
     return true;
 }
@@ -136,7 +189,7 @@ function cotizar() {
 function iniciarCotizador() {
     let seguir;
     do {
-        seguir = cotizar();
+        seguir = atenderCotizacion();
     } while (seguir);
 }
 
