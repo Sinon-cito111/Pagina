@@ -185,3 +185,26 @@ CÓMO SE PROBÓ
 
 CAPTURA
 - Pendiente: pegar aquí la captura del alert con una cotización.
+
+
+BITÁCORA · Refactor del cotizador en funciones (18/12/2026)
+
+QUÉ SE AGREGÓ
+- js/main.js: las reglas del cotizador quedaron en funciones con una sola
+  responsabilidad: obtenerTarifa(tipo, plan), aplicarPromocion(subtotal,
+  tipo, dia, cantidad), cotizar(tipo, plan, cantidad = 1, dia = "lunes"),
+  formatearPesos(valor) (con ciclo) y funciones auxiliares de validación.
+- cotizar es pura: devuelve el total (o null si los datos no son válidos)
+  y no imprime. El menú ahora la usa, y el cálculo ya no está duplicado.
+- Se eliminaron las variables globales de ejemplo (tipo, plan, cantidad,
+  precioUnitario, total): solo quedan las tarifas y las funciones.
+
+CÓMO SE PROBÓ
+- 9 console.assert dentro de ejecutarPruebas(), entre ellos martes + 3
+  urbanas por 1 hora = $20.000 y miércoles + 1 eléctrica día completo =
+  $88.000. En la consola no sale ningún mensaje de error.
+- Script de Node con prompt y alert simulados: 9 tarifas, promociones,
+  entradas inválidas y menú. En el navegador, el menú responde igual.
+
+CAPTURA
+- Pendiente: pegar aquí la captura de la consola sin errores de assert.
